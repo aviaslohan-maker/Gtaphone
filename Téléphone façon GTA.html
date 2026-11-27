@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Téléphone</title>
+<style>
+:root{--bg:#e4e7f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0c14;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0a0c14;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);display:flex;justify-content:center;align-items:center;font-family:"Trebuchet MS","Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+.ph{width:min(94vw,360px);height:min(90%,720px);background:#090b1c;border:2px solid #252a4a;border-radius:40px;padding:14px 12px 10px;display:flex;flex-direction:column;box-shadow:0 12px 40px #0007}
+.sb{display:flex;justify-content:space-between;color:#fff;font-size:12px;font-weight:700;padding:2px 10px 8px}
+.scr{flex:1;min-height:0;background:linear-gradient(160deg,#5f95e6,#b4cdf5 70%);border-radius:6px;display:flex;flex-direction:column;overflow:hidden}
+#tt{background:linear-gradient(#5b8fe6,#3568cc);color:#fff;text-align:center;font-weight:700;padding:10px;font-size:15px}
+#bd{flex:1;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 6px;padding:24px 12px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:#fff;text-align:center;position:relative;cursor:pointer}
+.ic b{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-size:28px;box-shadow:inset 0 2px 3px #fff8,0 2px 6px #0006}
+.bdg{position:absolute;top:-5px;right:8px;background:#e8372c;color:#fff;border-radius:9px;font:700 10px sans-serif;padding:2px 6px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;background:#f1f3f8;color:#1d2233;border-bottom:1px solid #cdd5e6;cursor:pointer}
+.row.sel{background:#4a7ee0;color:#fff}
+.row small{opacity:.7}
+.av{width:42px;height:42px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+.row button,.up{background:#3568cc;color:#fff;border:0;border-radius:6px;padding:7px 10px;font-size:12px}
+.call{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(#1b1f44,#3a3560);color:#fff}
+.call .av{width:110px;height:110px;font-size:48px;border-radius:12px}
+.call.on .av{animation:p 1.6s ease-out infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 #fff8}100%{box-shadow:0 0 0 26px #fff0}}
+@media (prefers-reduced-motion:reduce){.call.on .av{animation:none}}
+.msg{padding:40px 20px;text-align:center;color:#fff}
+.keys{display:flex;background:#10143a;margin-top:6px;border-radius:6px}
+.keys button{flex:1;background:none;border:0;color:#fff;font-size:24px;padding:12px 0}
+.keys button+button{border-left:1px solid #fff3}
+.keys button:disabled{opacity:.25}
+</style></head>
+<body>
+<div class="ph">
+  <div class="sb"><span id="clk">--:--</span><span>4G ▮▮▮</span></div>
+  <div class="scr"><div id="tt"></div><div id="bd"></div></div>
+  <div class="keys" id="keys"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const apps=[['contacts','Contacts','👥','#3b7bd8'],['msg','Messages','💬','#46ad4e',3],['mail','Mail','✉️','#e8553d',1],['cam','Appareil photo','📷','#e9b94a'],['web','Internet','🌐','#4f9ad6'],['set','Sons','🔊','#6b7280'],['snap','Snapmatic','📸','#f08a30',2],['news','Flux','👁️','#c53030',1],['cal','Agenda','📅','#9b6fd0']];
+const ct=[['Lamar','#2e7d32'],['Lester','#6a4c93'],['LS Customs','#455a64'],['Downtown Cab Co.','#e0a800'],['Urgences 911','#c62828'],['Franklin','#1565c0'],['Michael','#8d6e63'],['Trevor','#ef6c00']];
+const SN={click:'Clic',back:'Retour',ring:'Sonnerie d’appel',hang:'Raccrocher'};
+const S={scr:'home',sel:0};let K=[],iv,AC;const custom={};
+
+/* Audio : sons de synthèse par défaut, remplaçables par tes propres fichiers */
+const ac=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
+function tone(f,d,ty='sine',v=.12,at=0){const c=ac(),o=c.createOscillator(),g=c.createGain(),t=c.currentTime+at;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d)}
+const synth={click:()=>tone(1400,.04,'square',.06),back:()=>tone(800,.05,'square',.06),ring:()=>{tone(440,.6,'sine',.14);tone(480,.6,'sine',.14)},hang:()=>{tone(480,.12,'square',.07);tone(350,.2,'square',.07,.14)}};
+function play(n){try{const c=ac();if(c.state==='suspended')c.resume();const b=custom[n];if(b){const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start()}else synth[n]()}catch(e){}}
+
+/* Sons importés : stockés dans le navigateur de l’iPhone */
+const db=new Promise(r=>{try{const q=indexedDB.open('phone',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+async function decode(k,blob){try{custom[k]=await ac().decodeAudioData(await blob.arrayBuffer())}catch(e){}}
+async function save(k,blob){try{const d=await db;if(d)d.transaction('s','readwrite').objectStore('s').put(blob,k)}catch(e){}}
+async function loadAll(){try{const d=await db;if(!d)return;d.transaction('s').objectStore('s').openCursor().onsuccess=async e=>{const c=e.target.result;if(c){await decode(c.key,c.value);c.continue()}else draw()}}catch(e){}}
+
+/* Écrans */
+function go(s){S.scr=s;draw()}
+function draw(){
+  let t='',h='';
+  if(S.scr==='home'){t='Écran d’accueil';h='<div class="grid">'+apps.map(a=>`<div class="ic" data-a="${a[0]}"><b style="background:${a[3]}">${a[2]}</b>${a[4]?`<i class="bdg">${a[4]}</i>`:''}${a[1]}</div>`).join('')+'</div>';K=[['',null],['＋',null],['↩',null]]}
+  else if(S.scr==='contacts'){t='Contacts';h=ct.map((c,i)=>`<div class="row${i===S.sel?' sel':''}" data-i="${i}"><span class="av" style="background:${c[1]}">${c[0][0]}</span>${c[0]}</div>`).join('');K=[['🗑',null],['📞',()=>call(S.sel)],['↩',()=>go('home')]]}
+  else if(S.scr==='set'){t='Sons';h=Object.entries(SN).map(([k,v])=>`<div class="row" style="cursor:default"><span style="flex:1">${v}<br><small>${custom[k]?'Fichier importé':'Son par défaut'}</small></span><button data-t="${k}">▶</button><label class="up">Importer<input type="file" accept="audio/*" data-f="${k}" hidden></label></div>`).join('');K=[['',null],['',null],['↩',()=>go('home')]]}
+  else if(S.scr==='call'){t=S.c[0];h=`<div class="call${S.on?' on':''}"><span class="av" style="background:${S.c[1]}">${S.c[0][0]}</span><div>${S.st}</div></div>`;K=[['',null],['',null],['📵',hang]]}
+  else{t=(apps.find(a=>a[0]===S.scr)||[])[1]||'';h='<div class="msg">Bientôt disponible.</div>';K=[['',null],['',null],['↩',()=>go('home')]]}
+  $('#tt').textContent=t;$('#bd').innerHTML=h;
+  $('#keys').innerHTML=K.map((k,i)=>`<button data-key="${i}"${k[1]?'':' disabled'}>${k[0]||'&nbsp;'}</button>`).join('');
+}
+function call(i){
+  S.scr='call';S.c=ct[i];S.st='Appel en cours…';S.on=true;draw();play('ring');let n=1;clearInterval(iv);
+  iv=setInterval(()=>{
+    if(n<3){play('ring');n++;return}
+    clearInterval(iv);let s=0;S.st='Connecté · 00:00';draw();
+    iv=setInterval(()=>{s++;S.st='Connecté · '+String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');draw()},1000)
+  },1800)
+}
+function hang(){clearInterval(iv);S.on=false;play('hang');go('contacts')}
+
+document.addEventListener('click',e=>{
+  const x=e.target.closest('[data-a],[data-i],[data-key],[data-t]');if(!x)return;const d=x.dataset;
+  if(d.a){play('click');go(d.a==='contacts'||d.a==='set'?d.a:d.a)}
+  else if(d.i!==undefined){S.sel=+d.i;play('click');draw()}
+  else if(d.key!==undefined){const f=K[d.key][1];if(f){if(S.scr!=='call')play(d.key==='2'?'back':'click');f()}}
+  else if(d.t)play(d.t);
+});
+document.addEventListener('change',async e=>{
+  const k=e.target.dataset.f,f=e.target.files&&e.target.files[0];if(!k||!f)return;
+  await decode(k,f);save(k,f);draw();
+});
+const tick=()=>$('#clk').textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+tick();setInterval(tick,1000);draw();loadAll();
+</script>
+</body></html>
